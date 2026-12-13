@@ -142,7 +142,13 @@ export class Game {
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 0.8 ? 70 : 58;
-    this.camera.updateProjectionMatrix();
+    // Keep the plaza in the uncovered part of the menu. Gameplay is centred.
+    this.camera.clearViewOffset();
+    if (this.mode === 'menu' && w >= 940) {
+      this.camera.setViewOffset(w, h, Math.min(0.24 * w, 255), 0, w, h);
+    } else if (this.mode === 'menu' && h >= 760 && w < 700) {
+      this.camera.setViewOffset(w, h, 0, h * 0.335, w, h);
+    }
     this.particles.scale.value = h * this.renderer.getPixelRatio() * 0.9;
   }
 
@@ -258,6 +264,7 @@ export class Game {
 
   async showMenu() {
     this.mode = 'menu';
+    this._lw = 0;
     this.player.setFlying(false);
     this.ui.showHud(false);
     this.ui.setObjective(''); this.ui.setPrompt(null); this.ui.setNav(null);
@@ -598,12 +605,15 @@ export class Game {
 
     // camera
     if (this.mode === 'menu') {
-      const a = t * 0.05;
-      this.camera.position.set(Math.sin(a) * 62, 30 + Math.sin(t * 0.13) * 4, Math.cos(a) * 62);
-      this.camera.lookAt(0, 11, 0);
+      const a = t * 0.046 - 0.24;
+      const portrait = this.camera.aspect < 0.8;
+      const radius = portrait ? 81 : Math.max(47, 75 / this.camera.aspect);
+      this.camera.position.set(Math.sin(a) * radius, 21 + Math.sin(t * 0.13) * 4, Math.cos(a) * radius);
+      this.camera.lookAt(0, 15, 0);
     } else if (this.cine) this.updateCine(dt);
     else this.player.updateCamera(dt, this.camera);
 
+    this.world.monument.updateLabels(this.camera.position, this.mode !== 'menu');
     this.updateNav();
     if (this.mode !== 'menu' && this.frameN % 4 === 0) ui.drawMinimap();
     if (this.mode === 'free' && this.player.onGround) {

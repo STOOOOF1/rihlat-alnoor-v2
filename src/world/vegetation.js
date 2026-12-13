@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, addWind } from '../core/builder.js';
 import { mulberry32, fbm } from '../core/utils.js';
-import { heightAt, slopeAt, pathDist, desertAt } from './terrain.js';
+import { heightAt, slopeAt, pathDist, desertAt, shadeRoots } from './terrain.js';
 import { ZONES, L } from './layout.js';
 
 function zoneAt(x, z, margin = 0) {
@@ -31,6 +31,10 @@ function palmGeometry() {
     b.cyl(r - 0.02, r + 0.03, H / segs + 0.06, i % 2 ? 0x8f6e48 : 0x7a5c3b, Math.sin(t * 1.3) * 0.5, y, 0, 7);
   }
   const tx = Math.sin(1.3) * 0.5;
+  for (let k = 0; k < 6; k++) {
+    const leaf = frondGeometry(2.85, 0.85, 0.65);
+    b.add(leaf, k % 2 ? 0x85bd4f : 0x6aab41, tx, H, 0, 0, k * Math.PI / 3, 0.39);
+  }
   for (let k = 0; k < 9; k++) {
     const g = frondGeometry(3.2 + (k % 3) * 0.35, 0.95, 1.4 + (k % 2) * 0.5);
     b.add(g, k % 2 ? 0x3f9a3c : 0x2f8436, tx, H, 0, 0, (k / 9) * Math.PI * 2 + 0.2, 0);
@@ -42,10 +46,10 @@ function palmGeometry() {
 function treeGeometry() {
   const b = new Builder();
   b.cyl(0.2, 0.34, 2.8, 0x6b4a2f, 0, 1.4, 0, 7);
-  b.add(new THREE.IcosahedronGeometry(1.75, 1), 0x3f9b4a, 0, 3.7, 0);
-  b.add(new THREE.IcosahedronGeometry(1.25, 1), 0x55b458, 1.0, 3.2, 0.4);
-  b.add(new THREE.IcosahedronGeometry(1.3, 1), 0x378a44, -0.9, 3.3, -0.5);
-  b.add(new THREE.IcosahedronGeometry(1.1, 1), 0x66c463, 0.1, 4.8, 0.1);
+  b.add(new THREE.IcosahedronGeometry(1.75, 1), 0x269366, 0, 3.7, 0);
+  b.add(new THREE.IcosahedronGeometry(1.25, 1), 0x56b55c, 1.0, 3.2, 0.4);
+  b.add(new THREE.IcosahedronGeometry(1.3, 1), 0x217757, -0.9, 3.3, -0.5);
+  b.add(new THREE.IcosahedronGeometry(1.1, 1), 0x90cf55, 0.1, 4.8, 0.1);
   return b.geometry();
 }
 
@@ -80,9 +84,10 @@ function grassGeometry() {
 
 function flowerGeometry() {
   const b = new Builder();
-  b.cyl(0.02, 0.02, 0.35, 0xbfe6a8, 0, 0.175, 0, 4);
-  for (let k = 0; k < 5; k++) b.sphere(0.07, 0xffffff, Math.cos(k * 1.257) * 0.085, 0.37, Math.sin(k * 1.257) * 0.085, 1, 0.6, 1, 5, 4);
-  b.sphere(0.055, 0xfff1a0, 0, 0.39, 0, 1, 0.8, 1, 5, 4);
+  b.cyl(0.016, 0.02, 0.35, 0x71b956, 0, 0.175, 0, 4, true);
+  // Faceted petals keep dense flower beds inexpensive on touch devices.
+  for (let k = 0; k < 5; k++) b.add(new THREE.OctahedronGeometry(0.09), 0xffffff, Math.cos(k * 1.257) * 0.085, 0.37, Math.sin(k * 1.257) * 0.085, 0, -k * 1.257, 0.3, 1, 0.46, 0.86);
+  b.add(new THREE.OctahedronGeometry(0.064), 0xfff1a0, 0, 0.39, 0);
   return b.geometry();
 }
 
@@ -170,6 +175,10 @@ export function buildVegetation(world, density = 1) {
   }
   group.add(instanced(bushGeometry(), leafy, bushes));
 
+  shadeRoots(world.terrain, palms, 3.2);
+  shadeRoots(world.terrain, trees, 3.8);
+  shadeRoots(world.terrain, bushes, 2.6);
+
   // ── rocks
   const rocks = [];
   for (let tries = 0; tries < 6000 && rocks.length < 340; tries++) {
@@ -196,7 +205,6 @@ export function buildVegetation(world, density = 1) {
     const v = R(0.75, 1.1);
     grass.push({ x, y: h - 0.03, z, ry: R(0, 6.283), sx: s, sy: s * R(0.8, 1.4), sz: s, color: _c.setRGB(v, v, v * 0.9).getHex() });
   }
-  group.add(instanced(grassGeometry(), grassMat, grass, false));
 
   // ── flowers (clusters + garden beds)
   const flowers = [];
@@ -221,8 +229,22 @@ export function buildVegetation(world, density = 1) {
   }
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
+    if (i === 0) continue; // Keep the entrance paving clear.
     addCluster(L.plaza.x + Math.sin(a) * 28.5, L.plaza.z + Math.cos(a) * 28.5, 1.4, 10, palette[(i * 2) % palette.length]);
   }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 34; i++) {
+      for (let j = 0; j < 6; j++) {
+        const x = side * (2.9 + j * 0.28 + R(-0.09, 0.09)), z = 22.38 + i * 0.245 + R(-0.08, 0.08);
+        grass.push({ x, y: L.plaza.h + 0.14, z, ry: R(0, 6.28), s: R(0.58, 1.03), color: 0xaae9bb });
+        if (rnd() < density + 0.1) {
+          const color = [0xff6693, 0xffbc45, 0xfffbdb, 0xd984ff][Math.floor(i / 5) % 4];
+          flowers.push({ x, y: L.plaza.h + 0.16, z, ry: R(0, 6.28), s: R(0.92, 1.56), color });
+        }
+      }
+    }
+  }
+  group.add(instanced(grassGeometry(), grassMat, grass, false));
   group.add(instanced(flowerGeometry(), flowerMat, flowers, false));
 
   return group;

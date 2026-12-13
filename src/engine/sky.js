@@ -3,20 +3,20 @@ import { clamp, lerp, smoothstep } from '../core/utils.js';
 
 // time, zenith, horizon, lightColor, lightInt, hemiSky, hemiGround, hemiInt, fog, stars, day
 const RAW = [
-  [0.0, 0x06102e, 0x16295e, 0xa9bcff, 0.6, 0x4a60a6, 0x1a2036, 0.9, 0x111e44, 1.0, 0.24],
-  [4.6, 0x08153a, 0x1e3368, 0xa9bcff, 0.55, 0x4a60a6, 0x1a2036, 0.9, 0x15254e, 1.0, 0.24],
+  [0.0, 0x06102e, 0x16295e, 0xa9bcff, 0.6, 0x657fc4, 0x393453, 0.9, 0x111e44, 1.0, 0.24],
+  [4.6, 0x08153a, 0x1e3368, 0xa9bcff, 0.55, 0x657fc4, 0x393453, 0.9, 0x15254e, 1.0, 0.24],
   [5.5, 0x1d3a78, 0xe98a5c, 0xffb07a, 0.15, 0x7386b8, 0x2c2c38, 0.9, 0x7b6a80, 0.4, 0.42],
   [6.0, 0x3a6ab8, 0xffb37c, 0xffb27a, 0.0, 0x9ab0d8, 0x4a4238, 0.95, 0xc9a48e, 0.1, 0.6],
   [6.3, 0x4580cc, 0xffc994, 0xffc48e, 0.7, 0xa8c0e4, 0x554c40, 1.0, 0xd2b49c, 0.0, 0.72],
   [7.4, 0x3f8be0, 0xffe2b8, 0xffe0b0, 2.0, 0xbcd6ff, 0x6b6250, 1.05, 0xd6d2c4, 0.0, 0.9],
-  [9.5, 0x2c7fe6, 0xb9e0ff, 0xfff4dd, 2.9, 0xcfe4ff, 0x7a7460, 1.1, 0xb8dcf6, 0.0, 1.0],
-  [13.0, 0x2777e3, 0xc4e6ff, 0xffffff, 3.1, 0xd4e8ff, 0x7e7864, 1.1, 0xbfe0f8, 0.0, 1.0],
+  [9.5, 0x2c7fe6, 0xb9e0ff, 0xffeed4, 2.7, 0xcfe4ff, 0x7a7460, 1.1, 0xb8dcf6, 0.0, 1.0],
+  [13.0, 0x2777e3, 0xc4e6ff, 0xfff7e7, 2.9, 0xd4e8ff, 0x7e7864, 1.1, 0xbfe0f8, 0.0, 1.0],
   [16.0, 0x3581dc, 0xd4e6f2, 0xffedcc, 2.7, 0xcfe0f6, 0x7a705c, 1.05, 0xc8dcea, 0.0, 0.96],
   [17.3, 0x4a6aa8, 0xffb36b, 0xffa25e, 1.6, 0xc0b0c0, 0x6a5a48, 1.0, 0xd8a584, 0.0, 0.82],
   [18.0, 0x39478a, 0xf0764a, 0xff8a50, 0.0, 0x9088b4, 0x3c3438, 0.92, 0xb07068, 0.15, 0.56],
   [18.5, 0x1e2a66, 0xb84f52, 0xa9bcff, 0.2, 0x626aa4, 0x242432, 0.9, 0x533c5c, 0.6, 0.36],
-  [19.4, 0x0a1638, 0x232c62, 0xa9bcff, 0.55, 0x4a60a6, 0x1a2036, 0.9, 0x15254e, 1.0, 0.24],
-  [24.0, 0x06102e, 0x16295e, 0xa9bcff, 0.6, 0x4a60a6, 0x1a2036, 0.9, 0x111e44, 1.0, 0.24],
+  [19.4, 0x0a1638, 0x232c62, 0xa9bcff, 0.55, 0x657fc4, 0x393453, 0.9, 0x15254e, 1.0, 0.24],
+  [24.0, 0x06102e, 0x16295e, 0xa9bcff, 0.6, 0x657fc4, 0x393453, 0.9, 0x111e44, 1.0, 0.24],
 ];
 const KEYS = RAW.map((k) => ({
   t: k[0], zen: new THREE.Color(k[1]), hor: new THREE.Color(k[2]), sun: new THREE.Color(k[3]), li: k[4],
@@ -78,8 +78,8 @@ export class Sky {
           void main(){
             vec3 d = normalize(vDir);
             float h = clamp(d.y, 0.0, 1.0);
-            vec3 col = mix(uHorizon, uZenith, pow(h, 0.45));
-            col = mix(col, uHorizon * 0.8, smoothstep(0.0, -0.3, d.y));
+            vec3 col = mix(uHorizon, uZenith, pow(h, 0.33));
+            col = mix(col, uHorizon * 0.8, smoothstep(0.0, 0.3, -d.y));
             vec3 grey = vec3(0.46, 0.49, 0.55) * (0.3 + 0.7 * uDay);
             col = mix(col, grey, uOvercast * 0.75);
 
@@ -100,7 +100,7 @@ export class Sky {
             if (uStars > 0.01 && d.y > -0.05) {
               vec3 p = d * 170.0; vec3 ip = floor(p); vec3 fp = fract(p) - 0.5;
               float hs = hash3(ip);
-              float st = step(0.986, hs) * smoothstep(0.42, 0.04, length(fp));
+              float st = step(0.986, hs) * (1.0 - smoothstep(0.04, 0.42, length(fp)));
               float tw = 0.65 + 0.35 * sin(uTime * 2.5 + hs * 300.0);
               col += vec3(1.0, 0.97, 0.9) * st * tw * uStars * 2.4 * smoothstep(-0.05, 0.2, d.y) * (1.0 - uOvercast);
             }
@@ -108,10 +108,14 @@ export class Sky {
             if (d.y > 0.0) {
               vec2 uv = d.xz / (d.y + 0.14);
               uv = uv * 0.55 + vec2(uTime * 0.006, uTime * 0.003);
-              float n = fbm(uv * 1.6);
+              float n = fbm(uv * 2.1);
               float cov = mix(0.64, 0.28, clamp(uCloud + uOvercast * 0.8, 0.0, 1.0));
-              float c = smoothstep(cov, cov + 0.26, n) * smoothstep(0.0, 0.12, d.y);
-              vec3 lit = mix(uHorizon, vec3(1.0), 0.6) * (0.3 + 0.8 * uDay);
+              float c = smoothstep(cov, cov + 0.13, n) * smoothstep(0.0, 0.12, d.y);
+              // Cooler shaded cores and a sunlit edge on the cloud bank.
+              float edge = 1.0 - smoothstep(cov + 0.06, cov + 0.19, n);
+              vec3 lit = mix(uHorizon, vec3(1.0), 0.42) * (0.76 + edge * 0.37);
+              lit = mix(uHorizon * 0.53, lit, smoothstep(0.27, 0.92, uDay));
+              lit += edge * uSunWarm * 0.28 * sunVis;
               lit += uSunWarm * pow(sd, 4.0) * 0.5 * sunVis;
               lit = mix(lit, grey * 0.85, uOvercast);
               col = mix(col, lit, c * 0.92);
@@ -131,7 +135,7 @@ export class Sky {
     sh.mapSize.set(2048, 2048);
     sh.camera.left = -75; sh.camera.right = 75; sh.camera.top = 75; sh.camera.bottom = -75;
     sh.camera.near = 1; sh.camera.far = 520;
-    sh.bias = -0.0004; sh.normalBias = 0.5;
+    sh.bias = -0.00018; sh.normalBias = 0.13; sh.radius = 2.2;
     scene.add(this.sun, this.sun.target);
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1);
@@ -212,13 +216,13 @@ export class Sky {
     this.night = 1 - smoothstep(0.25, 0.7, s.day);
 
     const U = this.U, oc = this.overcast;
-    U.uZenith.value.copy(s.zen); U.uHorizon.value.copy(s.hor);
+    U.uZenith.value.copy(s.zen).multiplyScalar(0.68); U.uHorizon.value.copy(s.hor);
     U.uSunColor.value.copy(s.sun).multiplyScalar(1 - oc * 0.8);
     U.uDay.value = s.day * (1 - oc * 0.25);
     U.uStars.value = s.stars;
     U.uOvercast.value = oc;
     U.uFogColor.value.copy(s.fog).lerp(GREY, oc * 0.6).multiplyScalar(1 - oc * 0.15 * (1 - s.day));
-    U.uFog.value.set(lerp(160, 50, oc), lerp(1000, 430, oc));
+    U.uFog.value.set(lerp(26, 12, oc), lerp(475, 245, oc));
     this.fog.color.copy(U.uFogColor.value);
     this.fog.near = U.uFog.value.x; this.fog.far = U.uFog.value.y;
 
@@ -227,8 +231,8 @@ export class Sky {
     this.sun.position.copy(focus).addScaledVector(this.lightDir, 240);
     this.sun.target.position.copy(focus);
     this.hemi.color.copy(s.hs).lerp(GREY, oc * 0.5);
-    this.hemi.groundColor.copy(s.hg);
-    this.hemi.intensity = s.hi * (1 - oc * 0.12);
+    this.hemi.groundColor.copy(s.hg).multiplyScalar(1.28);
+    this.hemi.intensity = s.hi * (1.4 + 0.65 * this.night) * (1 - oc * 0.12);
 
     this.dome.position.copy(camera.position);
 

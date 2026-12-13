@@ -102,6 +102,8 @@ export function glowMat(level = 1) {
 
 /** Adds gentle wind sway to a material (for instanced vegetation). */
 export function addWind(mat, y0 = 0, k = 0.02) {
+  // The generated vertex shader depends on both constants.
+  mat.customProgramCacheKey = () => `wind:${y0}:${k}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = windTime;
     shader.vertexShader = 'uniform float uWind;\n' + shader.vertexShader.replace(

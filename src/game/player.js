@@ -16,7 +16,7 @@ export class Player {
     this.yaw = Math.PI;
     this.onGround = true;
     this.flying = false;
-    this.camYaw = 0; this.camPitch = 0.3; this.camDist = 7.5; this._distK = 1;
+    this.camYaw = 0; this.camPitch = 0.14; this.camDist = 7.5; this._distK = 1;
     this.camTarget = new THREE.Vector3();
     this.frozen = false; this.speed = 0; this.speedMul = 1; this.stepT = 0; this.visY = 0;
     this.extraColliders = null;
@@ -26,7 +26,7 @@ export class Player {
   setKind(kind) {
     if (this.char) this.game.scene.remove(this.char.group);
     this.kind = kind;
-    this.char = createCharacter({ kind });
+    this.char = createCharacter({ kind, embroidered: true });
     this.game.scene.add(this.char.group);
   }
 

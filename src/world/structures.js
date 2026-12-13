@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Builder, MAT, glowMat, tileTexture, carpetTexture, glowTexture } from '../core/builder.js';
+import { plazaMosaic, frieze, ribs, pendantLights } from './ornament.js';
 import { makeLabel, makeBeam } from '../engine/fx.js';
-import { lerp, toAr } from '../core/utils.js';
+import { lerp, smoothstep, toAr } from '../core/utils.js';
 import { L, STAGE_SITES, IMAN_IDS } from './layout.js';
 
 export const C = {
@@ -54,31 +55,56 @@ export function buildMonument(world) {
   const g = new THREE.Group();
   g.position.set(L.plaza.x, H, L.plaza.z);
   const b = new Builder(), sm = new Builder();
-  b.cyl(21, 21.4, 0.36, C.STONE, 0, 0.18, 0, 56);
-  b.cyl(19.5, 19.8, 0.36, C.CREAM2, 0, 0.54, 0, 56);
-  b.cyl(18, 18.3, 0.36, C.WHITE, 0, 0.9, 0, 56);
+  b.cyl(21, 21.4, 0.36, C.STONE, 0, 0.18, 0, 96);
+  b.cyl(19.5, 19.8, 0.36, C.CREAM2, 0, 0.54, 0, 96);
+  b.cyl(18, 18.3, 0.36, C.WHITE, 0, 0.9, 0, 96);
   world.platforms.push({ x: 0, z: 0, r: 21.2, y: H + 0.36 }, { x: 0, z: 0, r: 19.6, y: H + 0.72 }, { x: 0, z: 0, r: 18.1, y: H + 1.08 });
   const FY = 1.08;
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(17.9, 64).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: tileTexture('#efe6d0', '#1f8a8a', '#e2b04a', '#b8944a', [8, 8]), roughness: 0.55 })
+    new THREE.MeshStandardMaterial({ map: plazaMosaic(), roughness: 0.55 })
   );
   floor.position.y = FY + 0.012; floor.receiveShadow = true;
   g.add(floor);
 
+  for (const [r, y] of [[21.12, 0.3], [19.60, 0.66], [18.10, 1.02]]) {
+    b.cyl(r, r + 0.16, 0.14, 0x186c70, 0, y - 0.07, 0, 96, true);
+    b.torus(r, 0.045, C.GOLD, 0, y, 0, Math.PI / 2, 96);
+  }
+  // The approach sits just above the flat lawn and ends at the first step.
+  for (let i = 0; i < 10; i++) {
+    const z = 21.6 + i * 1.04;
+    for (const side of [-1, 1]) {
+      b.box(1.84, 0.06, 1, i % 2 ? C.CREAM2 : C.STONE, side * 0.94, 0, z);
+      b.box(0.24, 0.08, 1, 0x216868, side * 2.02, 0, z);
+      b.box(0.13, 0.09, 1, C.GOLD, side * 2.23, 0, z);
+    }
+    b.box(0.27, 0.065, 0.27, 0x287f78, 0, 0, z, Math.PI / 4);
+  }
+
+  for (const side of [-1, 1]) {
+    const x = side * 3.6;
+    b.box(1.96, 0.17, 8.85, C.STONE2, x, 0.07, 26.45);
+    b.box(1.8, 0.08, 8.65, 0x345e38, x, 0.14, 26.45);
+    for (const d of [-0.94, 0.94]) b.box(0.14, 0.15, 8.85, C.CREAM2, x + d, 0.17, 26.45);
+  }
   const NAMES = ['الشهادتان', 'الصلاة', 'الزكاة', 'الصوم', 'الحج'];
   const columns = [];
   const R = 12;
-  const grey = new THREE.Color(0x8d8d96), white = new THREE.Color(0xf7f3e8);
-  const bandOff = new THREE.Color(0x6e6a62), bandOn = new THREE.Color(0xf0bd4f);
+  const grey = new THREE.Color(0xa4b4b9), white = new THREE.Color(0xf7f3e8);
+  const bandOff = new THREE.Color(0x1f696b), bandOn = new THREE.Color(0xf0bd4f);
   for (let i = 0; i < 5; i++) {
     const be = (i / 5) * Math.PI * 2;
     const x = Math.sin(be) * R, z = -Math.cos(be) * R;
     b.box(2.5, 0.7, 2.5, C.STONE, x, FY + 0.35, z, -be);
     b.cyl(1.5, 0.95, 1.1, C.STONE, x, FY + 11.75, z, 12);
     b.box(2.8, 0.5, 2.8, C.CREAM2, x, FY + 12.55, z, -be);
+    for (const h of [0.8, 10.95]) {
+      sm.cyl(1.09, 1.12, 0.36, 0x16666e, x, FY + h, z, 20);
+      for (const d of [-0.18, 0.18]) b.torus(1.1, 0.065, C.GOLD, x, FY + h + d, z, Math.PI / 2, 24);
+    }
     const shaftMat = new THREE.MeshStandardMaterial({ color: grey.clone(), roughness: 0.6 });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.97, 10.5, 20), shaftMat);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.97, 10.5, 32), shaftMat);
     shaft.position.set(x, FY + 5.95, z); shaft.castShadow = shaft.receiveShadow = true;
     const bandMat = new THREE.MeshStandardMaterial({ color: bandOff.clone(), roughness: 0.4, metalness: 0.3, emissive: 0x000000 });
     for (const [by, br] of [[1.7, 1.02], [10.3, 0.93], [6, 0.97]]) {
@@ -95,9 +121,15 @@ export function buildMonument(world) {
     columns.push({ shaftMat, bandMat, label, beam, flame, fh, k: 0, target: 0 });
     world.colliders.push({ x: L.plaza.x + x, z: L.plaza.z + z, r: 1.6 });
   }
-  b.torus(R, 1.05, C.CREAM2, 0, FY + 13.75, 0, Math.PI / 2, 48);
-  b.torus(R + 0.95, 0.16, C.GOLD, 0, FY + 14.15, 0, Math.PI / 2, 48);
-  b.torus(R - 0.95, 0.16, C.GOLD, 0, FY + 14.15, 0, Math.PI / 2, 48);
+  b.cyl(13, 13, 1.4, C.CREAM2, 0, FY + 13.58, 0, 96, true);
+  frieze(g, 11, FY + 13.58, 0, 34, 1.46);
+  for (const y of [12.86, 14.31]) {
+    b.add(new THREE.RingGeometry(10.92, 13.08, 96), C.CREAM, 0, FY + y, 0, y < 13 ? Math.PI / 2 : -Math.PI / 2);
+    for (const r of [11, 13]) b.torus(r, 0.12, C.GOLD, 0, FY + y, 0, Math.PI / 2, 96);
+  }
+  frieze(g, 13.04, FY + 13.58, 0, 40);
+  pendantLights(world, g, b, FY);
+
   // central light
   b.cyl(1.5, 1.9, 0.8, C.STONE, 0, FY + 0.4, 0, 8);
   b.cyl(1.0, 1.25, 0.3, C.GOLD, 0, FY + 0.95, 0, 8);
@@ -108,10 +140,17 @@ export function buildMonument(world) {
   g.add(crystal, ch);
 
   // dome (ghost until the five pillars are complete)
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0x1f9a94, roughness: 0.42, metalness: 0.1, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0x1f9a94, roughness: 0.42, metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(12.3, 48, 18, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
   dome.scale.y = 0.8; dome.position.y = FY + 14.4;
   g.add(dome);
+  const frame = new Builder();
+  ribs(frame, 12.34, 9.87, FY + 14.4, 0, 16, 0.085, C.GOLD);
+  frame.dome(0.87, C.GOLD, 0, FY + 24.12, 0, 0.58);
+  const frameMat = MAT.gold.clone();
+  frameMat.emissiveIntensity = 1.35;
+  frameMat.transparent = true;
+  g.add(frame.mesh(frameMat, false));
   const fb = new Builder(); finial(fb, 0, FY + 14.4 + 12.3 * 0.8 - 0.2, 0, 2.2);
   const fin = fb.mesh(MAT.gold, false); fin.visible = false; g.add(fin);
   const topBeam = makeBeam(0xfff2c0, 160, 2.2); topBeam.position.y = FY + 26; topBeam.visible = false; g.add(topBeam);
@@ -144,12 +183,23 @@ export function buildMonument(world) {
     world.colliders.push({ x: L.plaza.x + x, z: L.plaza.z + z, r: 0.5 });
   }
 
-  g.add(b.mesh(MAT.flat), sm.empty ? new THREE.Group() : sm.mesh(MAT.smooth));
+  g.add(b.mesh(MAT.flat), sm.mesh(MAT.smooth));
   world.scene.add(g);
 
   const dim = new THREE.Color(0.16, 0.14, 0.12), lit = new THREE.Color(2.6, 1.9, 0.9);
+  const cameraPosLocal = new THREE.Vector3();
+  const signs = [...columns, ...lanterns];
   const mon = {
     group: g, allIslam: 0, allDone: 0, _ai: 0, _ad: 0,
+    updateLabels(cameraPos, show) {
+      cameraPosLocal.copy(cameraPos).sub(g.position);
+      // Fade the far side of the plaza so names do not stack on one another.
+      for (const { label, k } of signs) {
+        const distance = label.position.distanceTo(cameraPosLocal);
+        label.visible = show && distance < 31;
+        if (label.visible) label.material.opacity = (0.78 + 0.22 * k) * (1 - smoothstep(20, 31, distance));
+      }
+    },
     setProgress(islam, iman) {
       columns.forEach((c, i) => (c.target = islam[i] ? 1 : 0));
       lanterns.forEach((l, i) => (l.target = iman[i] ? 1 : 0));
@@ -162,7 +212,6 @@ export function buildMonument(world) {
         c.shaftMat.color.lerpColors(grey, white, c.k);
         c.bandMat.color.lerpColors(bandOff, bandOn, c.k);
         c.bandMat.emissive.setRGB(0.5 * c.k, 0.32 * c.k, 0.05 * c.k);
-        c.label.material.opacity = 0.45 + 0.55 * c.k;
         const on = c.k > 0.03;
         c.beam.visible = c.flame.visible = c.fh.visible = on;
         if (on) {
@@ -175,12 +224,12 @@ export function buildMonument(world) {
         l.k = lerp(l.k, l.target, 1 - Math.exp(-1.6 * dt));
         l.mat.color.lerpColors(dim, lit, l.k);
         l.hl.visible = l.k > 0.05; l.hl.material.opacity = l.k;
-        l.label.material.opacity = 0.4 + 0.6 * l.k;
       }
       this._ai = lerp(this._ai, this.allIslam, 1 - Math.exp(-0.8 * dt));
       this._ad = lerp(this._ad, this.allDone, 1 - Math.exp(-0.8 * dt));
       const solid = this._ai > 0.97;
-      domeMat.opacity = 0.12 + 0.88 * this._ai;
+      domeMat.opacity = 0.28 + 0.72 * this._ai;
+      frameMat.opacity = 0.72 + 0.28 * this._ai;
       if (domeMat.depthWrite !== solid) { domeMat.depthWrite = solid; domeMat.transparent = !solid; domeMat.needsUpdate = true; }
       fin.visible = this._ai > 0.5;
       topBeam.visible = this._ad > 0.03; topBeam.material.uniforms.uAlpha.value = this._ad;
@@ -259,7 +308,13 @@ export function buildMosque(world) {
   for (let i = 0; i < 8; i++) { b.box(0.4, 0.7, 1, C.CREAM2, -13, 10.2, -17 + i * 2); b.box(0.4, 0.7, 1, C.CREAM2, 13, 10.2, -17 + i * 2); }
   sm.cyl(6.2, 6.4, 1.9, C.CREAM, 0, 10.6, -10, 24);
   b.torus(6.35, 0.16, C.GOLD, 0, 11.5, -10, Math.PI / 2, 24);
-  sm.dome(6.4, DOME, 0, 11.5, -10, 1.02, 30);
+  sm.dome(6.4, DOME, 0, 11.5, -10, 1.02, 48);
+  ribs(sm, 6.42, 6.55, 11.5, -10, 16, 0.065, C.GOLD);
+  frieze(g, 6.42, 10.67, -10, 20);
+  for (const y of [1.1, 8.45]) {
+    b.box(26.16, 0.42, 16.16, 0x17777b, 0, y, -10);
+    b.box(26.2, 0.1, 16.2, C.GOLD, 0, y + 0.24, -10);
+  }
   finial(b, 0, 17.9, -10, 1.4);
   for (const [dx, dz] of [[-10.5, -4.5], [10.5, -4.5], [-10.5, -15.5], [10.5, -15.5]]) {
     sm.cyl(1.9, 1.9, 0.6, C.CREAM, dx, 10.1, dz, 14); sm.dome(1.95, DOME, dx, 10.4, dz, 1, 14); finial(b, dx, 12.2, dz, 0.5);
@@ -267,12 +322,34 @@ export function buildMosque(world) {
   // portal
   b.box(7.2, 10.8, 1.3, C.CREAM2, 0, 5.4, -1.5);
   b.box(7.8, 0.5, 1.6, C.GOLD, 0, 11, -1.5);
-  b.arch(4.1, 5.6, C.GOLD, 0, 0.5, -0.86, 0, 0.08);
+  b.arch(4.7, 5.8, 0x13616d, 0, 0.5, -0.86, 0, 0.06);
+  b.arch(4.1, 5.6, C.GOLD, 0, 0.5, -0.86, 0, 0.10);
+  for (const side of [-1, 1]) {
+    b.box(0.28, 10.3, 0.22, C.WHITE, 3.1 * side, 5.4, -0.8);
+    b.box(2.0, 0.18, 0.23, C.GOLD, 2.1 * side, 9.2, -0.8);
+    b.sphere(0.11, C.GOLD, 0.24 * side, 2.68, -0.65, 1, 1, 1, 8, 6);
+    for (const y of [1.63, 3.74]) {
+      b.box(1.21, 1.73, 0.07, 0x634325, side * 0.81, y, -0.706);
+      b.box(1.05, 1.57, 0.08, C.WOOD, side * 0.81, y, -0.696);
+    }
+  }
+  for (const a of [0, Math.PI / 4]) b.add(new THREE.BoxGeometry(1.25, 1.25, 0.2), C.TEAL, 0, 9.2, -0.8, 0, 0, a);
   b.arch(3.6, 5.4, 0x2a2018, 0, 0.5, -0.82, 0, 0.1);
   b.box(3.2, 4.4, 0.1, C.WOOD, 0, 2.7, -0.76);
   b.box(0.08, 4.4, 0.12, 0x5e3b1e, 0, 2.7, -0.74);
   for (const wx of [-11, -8, -5, 5, 8, 11]) gl.arch(1.5, 2.6, C.WARM, wx, 2.4, -1.94);
   for (const wz of [-5, -8.5, -12, -15.5]) { gl.arch(1.5, 2.6, C.WARM, 13.04, 2.4, wz, Math.PI / 2); gl.arch(1.5, 2.6, C.WARM, -13.04, 2.4, wz, -Math.PI / 2); }
+  // Carved surrounds and glazing bars on the three visible facades.
+  const windowFrame = (x, z, angle) => {
+    b.arch(1.92, 2.72, C.STONE2, x, 2.22, z, angle, 0.14);
+    b.arch(1.71, 2.64, 0x1a6269, x, 2.32, z, angle, 0.18);
+    const [dx, dz] = rot2(0, 0.15, angle);
+    b.box(0.09, 3.37, 0.09, C.WOOD, x + dx, 4.04, z + dz, angle);
+    b.box(1.5, 0.09, 0.09, C.WOOD, x + dx, 4.91, z + dz, angle);
+    b.box(2.1, 0.17, 0.45, C.CREAM2, x, 2.21, z, angle);
+  };
+  for (const wx of [-11, -8, -5, 5, 8, 11]) windowFrame(wx, -2, 0);
+  for (const wz of [-5, -8.5, -12, -15.5]) for (const side of [-1, 1]) windowFrame(side * 13, wz, side * Math.PI / 2);
   // mihrab niche (qibla side)
   sm.cyl(1.8, 1.8, 6, C.CREAM2, 0, 3.5, -18, 12); sm.dome(1.8, DOME, 0, 6.5, -18, 0.8, 12);
   minaret(b, gl, -15.6, 0, -3, 22, 1, DOME);

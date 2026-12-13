@@ -81,11 +81,11 @@ export function desertAt(x, z) {
 const COL = {
   sandWet: new THREE.Color(0xb9a57a),
   sand: new THREE.Color(0xecd9a6),
-  grassA: new THREE.Color(0x8ccf5e),
-  grassB: new THREE.Color(0x4f9f42),
+  grassA: new THREE.Color(0x9ed268),
+  grassB: new THREE.Color(0x31926a),
   dune: new THREE.Color(0xe7c88e),
-  rock: new THREE.Color(0x92877a),
-  rockHigh: new THREE.Color(0xb9b2aa),
+  rock: new THREE.Color(0x99796a),
+  rockHigh: new THREE.Color(0xd9bba4),
   path: new THREE.Color(0xd9bf8c),
 };
 const _g = new THREE.Color();
@@ -98,10 +98,11 @@ export function terrainColor(x, z, h, slope, out) {
   out.lerp(COL.sand, 1 - smoothstep(1.3, 2.9, h));
   if (h < 0.6) out.lerp(COL.sandWet, 1 - smoothstep(-0.8, 0.6, h));
   out.lerp(COL.rock, smoothstep(0.5, 0.85, slope));
-  out.lerp(COL.rockHigh, smoothstep(36, 54, h));
+  const strata = Math.sin(h * 1.65 + n * 6) * 0.5 + 0.5;
+  out.lerp(COL.rockHigh, clamp(smoothstep(36, 54, h) + 0.45 * strata * smoothstep(0.5, 0.85, slope), 0, 1));
   const pd = pathDist(x, z);
   if (pd < 3.6 && h > 0.5) out.lerp(COL.path, (1 - smoothstep(1.7, 3.6, pd)) * 0.9);
-  out.multiplyScalar(0.92 + 0.2 * fbm(x * 0.12, z * 0.12, 2, 3));
+  out.multiplyScalar(0.94 + 0.31 * fbm(x * 0.12, z * 0.12, 2, 3));
   return out;
 }
 
@@ -130,6 +131,22 @@ export function buildTerrainMesh() {
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
   return mesh;
+}
+
+// Bake diffuse shade at the bases of trees, even outside the dynamic shadow map.
+export function shadeRoots(terrain, items, radius) {
+  const colors = terrain.geometry.attributes.color;
+  for (const { x, z, s } of items) {
+    const u = (x - X0) / CELL, v = (z - Z0) / CELL, r = radius * s / CELL;
+    for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(N - 1, v + r); j++) {
+      for (let i = Math.max(0, Math.ceil(u - r)); i <= Math.min(N - 1, u + r); i++) {
+        const k = j * N + i;
+        const shade = 1 - smoothstep(0, r, Math.hypot(i - u, j - v));
+        colors.setXYZ(k, colors.getX(k) * (1 - 0.48 * shade),
+          colors.getY(k) * (1 - 0.36 * shade), colors.getZ(k) * (1 - 0.19 * shade));
+      }
+    }
+  }
 }
 
 export function buildWater(skyU) {
@@ -188,23 +205,24 @@ export function buildWater(skyU) {
         float h0 = waveH(p);
         float hx = waveH(p + vec2(e, 0.0)) - h0;
         float hz = waveH(p + vec2(0.0, e)) - h0;
-        float att = 1.0 - smoothstep(120.0, 700.0, dcam) * 0.85;
-        vec3 N = normalize(vec3(-hx * 2.4 * att, 1.0, -hz * 2.4 * att));
+        float att = 1.0 - smoothstep(25.0, 190.0, dcam) * 0.86;
+        vec3 N = normalize(vec3(-hx * 1.15 * att, 1.0, -hz * 1.15 * att));
         vec3 V = normalize(cameraPosition - vWorld);
-        float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        float fres = 0.045 + 0.72 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
         vec3 R = reflect(-V, N); R.y = abs(R.y);
         vec3 sky = mix(uHorizon, uZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
-        vec3 shallow = vec3(0.07, 0.60, 0.62);
-        vec3 deep = vec3(0.01, 0.13, 0.32);
-        vec3 body = mix(shallow, deep, smoothstep(0.0, 5.5, depth)) * uDay;
+        vec3 shallow = vec3(0.025, 0.76, 0.58);
+        vec3 deep = vec3(0.005, 0.15, 0.31);
+        vec3 body = mix(shallow, deep, smoothstep(0.0, 9.5, depth + h0 - 0.5)) * uDay * uDay;
         vec3 col = mix(body, sky, fres);
         float sp = pow(max(dot(R, uSunDir), 0.0), 220.0);
         col += uSunColor * sp * 2.5;
         float fn = vnoise(p * 0.9 + uTime * 0.3);
-        float foam = smoothstep(0.5, 0.0, depth - 0.1 + fn * 0.25);
-        float band = smoothstep(0.78, 1.0, sin(depth * 7.0 - uTime * 1.6 + fn * 4.0)) * smoothstep(1.7, 0.2, depth);
+        float surge = depth + (fn - 0.5) * 0.52 + sin(uTime * 1.75 + h0 * 5.0) * 0.19;
+        float foam = 1.0 - smoothstep(0.1, 0.57, surge);
+        float band = smoothstep(0.78, 1.0, sin(depth * 5.0 + uTime * 1.6 + h0 * 7.0 + fn)) * (1.0 - smoothstep(0.5, 2.6, depth));
         float f = clamp(foam * 0.85 + band * 0.4, 0.0, 1.0);
-        col = mix(col, vec3(0.95) * (0.25 + 0.75 * uDay), f);
+        col = mix(col, vec3(0.84, 1.0, 1.0) * uDay * uDay, f);
         float alpha = max(mix(0.6, 0.96, smoothstep(0.0, 2.4, depth)), f);
         float fg = smoothstep(uFog.x, uFog.y, dcam);
         col = mix(col, uFogColor, fg);

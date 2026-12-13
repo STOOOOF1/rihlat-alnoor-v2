@@ -67,6 +67,25 @@ export function createCharacter(o = {}) {
     const shoe = part(new THREE.BoxGeometry(0.115, 0.075, 0.22), shoeM); shoe.position.set(0, -0.29, 0.045);
     lp.add(leg, shoe); body.add(lp); legs.push(lp);
   }
+  // Narrow woven bands follow the animated robe and sleeves.
+  const trim = [];
+  if (o.embroidered) {
+    const thread = female ? 0x65367c : 0x12696c, gold = 0xe6b149;
+    const hem = new Builder();
+    hem.cyl(0.275, 0.283, 0.055, thread, 0, -0.338, 0, 24, true);
+    hem.cyl(0.273, 0.275, 0.014, gold, 0, -0.301, 0, 24, true);
+    const band = hem.mesh(MAT.smooth, false);
+    robe.add(band);
+    trim.push(band);
+    for (const ap of arms) {
+      const cuff = new Builder();
+      cuff.cyl(0.06, 0.06, 0.049, thread, 0, -0.341, 0, 12, true);
+      cuff.cyl(0.061, 0.061, 0.014, gold, 0, -0.31, 0, 12, true);
+      const edge = cuff.mesh(MAT.smooth, false);
+      ap.add(edge);
+      trim.push(edge);
+    }
+  }
   const carryAnchor = new THREE.Group(); carryAnchor.position.set(0, 0.8, 0.38); body.add(carryAnchor);
   root.scale.setScalar(scale);
 
@@ -97,6 +116,7 @@ export function createCharacter(o = {}) {
     setOutfit(name) {
       st.outfit = name;
       const ihram = name === 'ihram';
+      for (const edge of trim) edge.visible = !ihram;
       if (!female) {
         robe.material = ihram ? white : cloth;
         shoulders.material = ihram ? white : cloth;
