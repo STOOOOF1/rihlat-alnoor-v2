@@ -20,6 +20,7 @@ export class Player {
     this.camTarget = new THREE.Vector3();
     this.frozen = false; this.speed = 0; this.speedMul = 1; this.stepT = 0; this.visY = 0;
     this.extraColliders = null;
+    this.turnRate = 0; this._camH = 1.45;
     this.setKind(kind);
   }
 
@@ -32,6 +33,7 @@ export class Player {
 
   teleport(x, z, yaw) {
     this.flying = false;
+    if (this.char) this.char.resetForm();
     this.char.group.rotation.x = 0;
     const y = this.game.world.groundAt(x, z);
     this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.visY = y; this.onGround = true;
@@ -65,7 +67,11 @@ export class Player {
     const maxSp = (this.flying ? (sprint ? 30 : 18) : (sprint ? 11.5 : 7.2)) * this.speedMul;
     const acc = this.onGround ? 12 : this.flying ? 9 : 4;
     vel.x = damp(vel.x, dx * maxSp, acc, dt); vel.z = damp(vel.z, dz * maxSp, acc, dt);
+    const prevYaw = this.yaw;
     if (len > 0.05) this.yaw = angleLerp(this.yaw, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt));
+    let dyaw = this.yaw - prevYaw;
+    if (dyaw > Math.PI) dyaw -= Math.PI * 2; else if (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    this.turnRate = damp(this.turnRate, dt > 0 ? dyaw / dt : 0, 6, dt);
     if (jump && this.onGround) { vel.y = 8.8; this.onGround = false; audio.sfx.jump(); }
 
     let nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
@@ -108,13 +114,16 @@ export class Player {
     const gch = this.char.group;
     gch.position.set(this.pos.x, this.visY, this.pos.z);
     gch.rotation.y = this.yaw;
-    gch.rotation.x = damp(gch.rotation.x, this.flying ? Math.min(this.speed / 45, 0.55) : 0, 10, dt);
-    this.char.update(dt, this.speed, this.onGround);
+    gch.rotation.x = damp(gch.rotation.x, 0, 10, dt);
+    this.char.update(dt, this.speed, this.onGround, {
+      flying: this.flying, climb: this.vel.y, turn: this.turnRate,
+    });
   }
 
   updateCamera(dt, camera, instant = false) {
     const world = this.game.world;
-    _v.set(this.pos.x, this.visY + 1.45 * this.char.scale, this.pos.z);
+    this._camH = damp(this._camH, this.flying ? 1.05 : 1.45, 4, Math.max(dt, 0.016));
+    _v.set(this.pos.x, this.visY + this._camH * this.char.scale, this.pos.z);
     if (instant) this.camTarget.copy(_v); else this.camTarget.lerp(_v, 1 - Math.exp(-14 * dt));
     const cp = Math.cos(this.camPitch);
     _d.set(Math.sin(this.camYaw) * cp, Math.sin(this.camPitch), Math.cos(this.camYaw) * cp);

@@ -321,8 +321,9 @@ export class Game {
     if (this.mode !== 'free' || this.cine || this.ui.busy || this.player.frozen) return;
     this.player.setFlying(!this.player.flying);
     if (this.player.flying) this.ui.toast(this.input.isTouch
-      ? 'وضع الطيران: اضغط باستمرار على ↑ للصعود أو ↓ للنزول.'
-      : 'وضع الطيران: المسافة للصعود، و C للنزول، و F للهبوط.');
+      ? 'تحوّلت إلى حمامة! اضغط باستمرار على ↑ للصعود أو ↓ للنزول.'
+      : 'تحوّلت إلى حمامة! المسافة للصعود، و C للنزول، و F للهبوط والعودة لهيئتك.');
+    else this.ui.toast('هبطت وعدت إلى هيئتك.');
   }
   async openPause() {
     const r = await this.ui.pause();
