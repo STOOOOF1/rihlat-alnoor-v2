@@ -3,6 +3,7 @@ import { STAGE_ORDER, STAGE_INFO, LEARNED, PEARLS, T } from '../game/content.js'
 import { worldToMap } from '../world/terrain.js';
 import { STAGE_SITES } from '../world/layout.js';
 import { openRecitation } from '../recite/dialog.js';
+import { PACK } from '../pack/config.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,8 +20,8 @@ const TEMPLATE = `
 <div id="hud" class="hide">
   <div id="topbar">
     <div id="progress" title="تقدّمك">
-      <div class="prow"><span class="plabel">الإسلام</span><span class="chips" id="chips-islam"></span></div>
-      <div class="prow"><span class="plabel">الإيمان</span><span class="chips" id="chips-iman"></span></div>
+      <div class="prow"><span class="plabel">${PACK.progressGroups[0].label}</span><span class="chips" id="chips-g1"></span></div>
+      <div class="prow"><span class="plabel">${PACK.progressGroups[1] ? PACK.progressGroups[1].label : ''}</span><span class="chips" id="chips-g2"></span></div>
       <div id="starcount"></div>
     </div>
     <div id="objective" class="empty"><div class="ot"></div><div class="os"></div></div>
@@ -46,7 +47,7 @@ const TEMPLATE = `
 <div id="bannerwrap"></div>
 <div id="dialog" class="hide"><div class="dlg glass">
   <div class="avatar">${LANTERN}</div>
-  <div class="dbody"><div class="dname">سِراج</div><div class="dtext"></div><div class="dref"></div></div>
+  <div class="dbody"><div class="dname">${PACK.companionName}</div><div class="dtext"></div><div class="dref"></div></div>
   <button class="dnext">التالي ◀</button>
 </div></div>
 <div id="panelwrap" class="hide"><div id="panel" class="glass"></div></div>
@@ -56,6 +57,8 @@ export class UI {
   constructor(game) {
     this.g = game;
     this.root = document.getElementById('ui');
+    for (const [k, v] of Object.entries(PACK.ui.vars)) document.documentElement.style.setProperty(k, v);
+    document.title = `${PACK.title} — ${PACK.subtitle}`;
     this.root.innerHTML = TEMPLATE;
     this.hud = $('#hud'); this.dialogEl = $('#dialog'); this.wrap = $('#panelwrap'); this.panel = $('#panel');
     this.modalCount = 0; this.lockT = 0; this.keyHandler = null; this._toastN = 0;
@@ -98,7 +101,8 @@ export class UI {
     // chips
     const mk = (kind) => STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === kind)
       .map((id, i) => `<span class="chipc ${kind}" data-id="${id}" title="${STAGE_INFO[id].title}">${toAr(i + 1)}</span>`).join('');
-    $('#chips-islam').innerHTML = mk('islam'); $('#chips-iman').innerHTML = mk('iman');
+    $('#chips-g1').innerHTML = mk(PACK.progressGroups[0].kind);
+    $('#chips-g2').innerHTML = PACK.progressGroups[1] ? mk(PACK.progressGroups[1].kind) : '';
   }
 
   get busy() { return this.modalCount > 0 || performance.now() < this.lockT; }
@@ -411,13 +415,13 @@ export class UI {
     return new Promise((resolve) => {
       const s = this.g.save, has = Object.keys(s.stars).length > 0 || s.seenIntro;
       const p = this.showPanel(`
-        <div class="mtitle"><div class="bism">بسم الله الرحمن الرحيم</div><h1>رحلة النور</h1><h3>مغامرة ثلاثية الأبعاد لتعلّم أركان الإسلام وأركان الإيمان</h3></div>
+        <div class="mtitle"><div class="bism">${PACK.menuTop}</div><h1>${PACK.title}</h1><h3>${PACK.menuSubtitle}</h3></div>
         <div class="field"><label>ما اسمك؟</label><input type="text" id="pname" maxlength="16" placeholder="اكتب اسمك هنا" value="${esc(s.name || '')}"></div>
         <div class="field"><label>اختر شخصيتك</label><div class="seg" id="pkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
         <div class="field"><label>مستوى الصعوبة</label><div class="seg" id="pdiff">
           <button data-v="0">مبتدئ<small>٥ – ٧ سنوات</small></button><button data-v="1">متوسط<small>٨ – ١٠ سنوات</small></button><button data-v="2">متقدّم<small>١١ سنة فأكثر</small></button></div></div>
         <button class="primary big" id="mstart">${has ? 'متابعة الرحلة ◀' : 'ابدأ الرحلة ◀'}</button>
-        <div class="mrow"><button class="ghost" id="mrecite">ركن التسميع</button><button class="ghost" id="mhow">كيف ألعب؟</button><button class="ghost" id="mset">الإعدادات</button>${has ? '<button class="ghost danger" id="mreset">بداية جديدة</button>' : ''}</div>`, 'menu');
+        <div class="mrow">${PACK.features.recite ? '<button class="ghost" id="mrecite">ركن التسميع</button>' : ''}<button class="ghost" id="mhow">كيف ألعب؟</button><button class="ghost" id="mset">الإعدادات</button>${has ? '<button class="ghost danger" id="mreset">بداية جديدة</button>' : ''}</div>`, 'menu');
       let kind = s.kind || 'boy', diff = s.diff ?? 0;
       const seg = (id, get, set) => {
         const box = $(id, p);
@@ -429,7 +433,7 @@ export class UI {
       seg('#pdiff', () => diff, (v) => (diff = +v));
       const out = (fresh) => { const name = $('#pname', p).value.trim().slice(0, 16); this.hidePanel(); resolve({ name, kind, diff, fresh }); };
       $('#mstart', p).onclick = () => out(false);
-      $('#mrecite', p).onclick = () => this.openRecitation();
+      const mr = $('#mrecite', p); if (mr) mr.onclick = () => this.openRecitation();
       $('#mhow', p).onclick = async () => { const keep = { name: $('#pname', p).value }; await this.howTo(); s.name = keep.name; resolve(await this.mainMenu()); };
       $('#mset', p).onclick = async () => { s.name = $('#pname', p).value; s.kind = kind; s.diff = diff; await this.settings(); resolve(await this.mainMenu()); };
       const rs = $('#mreset', p);
@@ -454,8 +458,8 @@ export class UI {
       <li>اسحب الفأرة لتدير الكاميرا، وقرّب أو أبعد بالعجلة.</li>
       <li>على الهاتف: عصا التحكم يسار الشاشة، واسحب يمينها لتدير الكاميرا.</li>
       <li>أثناء التجوّل، اضغط <kbd>F</kbd> أو زر 🪽 للطيران. اصعد بـ <kbd>المسافة</kbd> وانزل بـ <kbd>C</kbd>، أو اضغط باستمرار على ↑ و↓ باللمس. اضغط زر الطيران مرة أخرى للهبوط.</li>
-      <li>اتبع الفانوس «سِراج» والسهم الذهبي إلى عمود النور، ثم ابدأ التحدّي.</li>
-      <li>أكمل كل ركنٍ لتضيء عموده في ساحة الأركان، واجمع ⭐ النجوم و💎 لآلئ المعرفة.</li>
+      <li>${PACK.companionHelp}</li>
+      <li>أكمل كل مرحلة لتضيء عمودها في ${PACK.plazaName}، واجمع ⭐ النجوم و💎 لآلئ المعرفة.</li>
       <li>الخريطة <kbd>M</kbd> • كتاب المعرفة <kbd>J</kbd> • القائمة <kbd>Esc</kbd></li></ul>`);
   }
 
@@ -487,7 +491,7 @@ export class UI {
       <button class="primary" data-a="resume">متابعة اللعب ◀</button>
       <button class="ghost" data-a="map">🗺️ الخريطة والمراحل</button>
       <button class="ghost" data-a="journal">📖 كتاب المعرفة</button>
-      <button class="ghost" data-a="recite">ركن التسميع</button>
+      ${PACK.features.recite ? '<button class="ghost" data-a="recite">ركن التسميع</button>' : ''}
       <button class="ghost" data-a="settings">⚙️ الإعدادات</button>
       <button class="ghost" data-a="how">❔ كيف ألعب؟</button>
       <button class="ghost danger" data-a="menu">الخروج إلى القائمة الرئيسية</button></div>`, 'menu');
@@ -508,11 +512,14 @@ export class UI {
         <span class="ss">${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : '🔒'}</span>
         ${open ? `<button data-go="${id}">${id === next ? 'اذهب' : 'انتقال'}</button>` : ''}</div>`;
     };
-    const isl = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === 'islam'), ima = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === 'iman');
-    const pr = this.simple('خريطة رحلة النور', `<div class="mapgrid">
+    const sections = PACK.progressGroups.map((gr) => {
+      const ids = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === gr.kind);
+      return ids.length ? `<h4>${gr.heading}</h4>${ids.map(row).join('')}` : '';
+    }).join('');
+    const pr = this.simple(`خريطة ${PACK.title}`, `<div class="mapgrid">
       <div class="mapimg"><canvas width="400" height="400"></canvas></div>
-      <div class="stlist"><h4>أركان الإسلام الخمسة</h4>${isl.map(row).join('')}<h4>أركان الإيمان الستة</h4>${ima.map(row).join('')}
-        <div class="strow"><span>🏛️</span><span class="tt">ساحة الأركان<small>مركز الجزيرة</small></span><button data-go="plaza">انتقال</button></div></div></div>`, 'wide');
+      <div class="stlist">${sections}
+        <div class="strow"><span>🏛️</span><span class="tt">${PACK.plazaName}<small>مركز الجزيرة</small></span><button data-go="plaza">انتقال</button></div></div></div>`, 'wide');
     const cv = this.panel.querySelector('canvas'), c = cv.getContext('2d', { willReadFrequently: true }), S = 400;
     c.drawImage(g.world.mapCanvas, 0, 0, S, S);
     c.font = '900 13px Cairo, sans-serif'; c.textAlign = 'center'; c.direction = 'rtl';
@@ -534,11 +541,13 @@ export class UI {
     const card = (id) => (s.stars[id]
       ? `<div class="jcard"><b>${STAGE_INFO[id].icon} ${esc(STAGE_INFO[id].full)}</b><ul>${LEARNED[id].map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`
       : `<div class="jcard locked"><b>🔒 ${esc(STAGE_INFO[id].full)}</b></div>`);
-    const isl = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === 'islam'), ima = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === 'iman');
+    const sections = PACK.progressGroups.map((gr) => {
+      const ids = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === gr.kind);
+      return ids.length ? `<div class="jsec"><h4>${gr.label}</h4>${ids.map(card).join('')}</div>` : '';
+    }).join('');
     const pearls = s.pearls.length ? s.pearls.map((i) => `<div class="pearl">💎 ${esc(PEARLS[i])}</div>`).join('') : '<div class="jcard locked">ابحث عن اللآلئ الزرقاء المضيئة في أرجاء الجزيرة!</div>';
     return this.simple('📖 كتاب المعرفة', `
-      <div class="jsec"><h4>أركان الإسلام</h4>${isl.map(card).join('')}</div>
-      <div class="jsec"><h4>أركان الإيمان</h4>${ima.map(card).join('')}</div>
+      ${sections}
       <div class="jsec"><h4>لآلئ المعرفة (${toAr(s.pearls.length)} / ${toAr(PEARLS.length)})</h4>${pearls}</div>`, 'wide');
   }
 
@@ -546,13 +555,13 @@ export class UI {
     const s = this.g.save;
     const total = STAGE_ORDER.reduce((a, id) => a + (s.stars[id] || 0), 0);
     const pr = this.simple('🎉 مبارك!', `<div class="cert">
-      <h2>شهادة إتمام رحلة النور</h2>
+      <h2>${PACK.certificate.title}</h2>
       <p>نشهد بأنّ البطل / البطلة</p>
-      <div class="cname">${esc(s.name || 'صديق النور')}</div>
-      <p>قد أتمّ بنجاحٍ تعلُّم <b>أركان الإسلام الخمسة</b> و<b>أركان الإيمان الستة</b></p>
+      <div class="cname">${esc(s.name || PACK.heroName)}</div>
+      <p>${PACK.certificate.body}</p>
       <div class="cst">${'★'.repeat(Math.round(total / STAGE_ORDER.length))}</div>
       <p>مجموع النجوم: ${toAr(total)} من ${toAr(STAGE_ORDER.length * 3)} &nbsp;•&nbsp; لآلئ المعرفة: ${toAr(s.pearls.length)} من ${toAr(PEARLS.length)}</p>
-      <p>نسأل الله أن ينفعه بما تعلّم، وأن يجعله من عباده الصالحين.</p></div>
+      <p>${PACK.certificate.closing}</p></div>
       <div class="btnrow"><button class="primary" id="cok">متابعة اللعب ◀</button><button class="ghost" id="cprint">🖨️ طباعة الشهادة</button></div>`, 'wide');
     $('#cok', this.panel).onclick = () => this._fin(null);
     $('#cprint', this.panel).onclick = () => window.print();

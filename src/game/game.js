@@ -18,12 +18,13 @@ import { ABORT } from './stage.js';
 import { ShahadaStage, SalahStage, ZakatStage, SawmStage, HajjStage } from './stages_islam.js';
 import { AllahStage, MalaikaStage, KutubStage, RusulStage, AkhirahStage, QadarStage } from './stages_iman.js';
 import { mulberry32, damp, smoothstep, toAr, clamp } from '../core/utils.js';
+import { PACK } from '../pack/config.js';
 
 const STAGES = {
   shahada: ShahadaStage, salah: SalahStage, zakat: ZakatStage, sawm: SawmStage, hajj: HajjStage,
   allah: AllahStage, malaika: MalaikaStage, kutub: KutubStage, rusul: RusulStage, akhirah: AkhirahStage, qadar: QadarStage,
 };
-const SAVE_KEY = 'rihlat-alnoor-v1';
+const SAVE_KEY = PACK.saveKey;
 const DEF = { name: '', kind: 'boy', diff: 0, quality: null, sound: true, stars: {}, pearls: [], seenIntro: false, finale: false, pos: null };
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const _v = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -64,7 +65,7 @@ export class Game {
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     } catch (e) {
-      document.getElementById('bootrecite').hidden = false;
+      if (PACK.features.recite) document.getElementById('bootrecite').hidden = false;
       throw e;
     }
     const r = this.renderer;
@@ -162,10 +163,14 @@ export class Game {
   refreshWorld() {
     const s = this.save.stars, skip = this._pendingLight;
     const lit = (id) => !!s[id] && id !== skip;
-    const islam = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === 'islam').map(lit);
-    const iman = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === 'iman').map(lit);
-    this.world.monument.setProgress(islam, iman);
-    this.world.peak.setLit(lit('shahada'));
+    const [g1, g2] = PACK.progressGroups;
+    const first = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === g1.kind).map(lit);
+    const second = g2 ? STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === g2.kind).map(lit) : [];
+    // الأعمدة خمسة والمصابيح ستة: ما زاد عن مراحل المادة يبقى مطفأً (قريبًا).
+    while (first.length < 5) first.push(false);
+    while (second.length < 6) second.push(false);
+    if (this.world.monument) this.world.monument.setProgress(first, second);
+    if (this.world.peak) this.world.peak.setLit(lit('shahada'));
     this.refreshSiteMarkers();
     this.ui.updateProgress();
   }
@@ -291,7 +296,7 @@ export class Game {
       if (p && Math.abs(p.x) < 400 && Math.abs(p.z) < 400) this.player.teleport(p.x, p.z, p.yaw);
       else this.player.teleport(0, 30, Math.PI);
       this.mode = 'free';
-      this.ui.banner(`أهلًا بعودتك يا ${this.save.name || 'بطل النور'}!`, 'تابع رحلتك');
+      this.ui.banner(`أهلًا بعودتك يا ${this.save.name || PACK.heroName}!`, 'تابع رحلتك');
     }
   }
 
@@ -299,7 +304,7 @@ export class Game {
     this.mode = 'cutscene';
     const pts = [[-70, 70, 140], [80, 60, 90], [110, 55, -40], [20, 45, -120], [-60, 40, -40], [-14, 18, 46]].map((p) => new THREE.Vector3(...p));
     const c = this.cinematic(pts, new THREE.Vector3(0, 10, 0), 20, { hold: true });
-    this.ui.banner('رحلة النور', 'جزيرة الأركان');
+    this.ui.banner(PACK.title, PACK.islandName);
     await this.ui.dialog(T.welcome);
     await Promise.race([c, sleep(0.1)]);
     this.endCine();
@@ -437,7 +442,7 @@ export class Game {
   }
 
   async celebrate(id, first) {
-    const info = STAGE_INFO[id], isl = info.kind === 'islam';
+    const info = STAGE_INFO[id], isl = info.kind === PACK.progressGroups[0].kind;
     if (!first) { this.mode = 'free'; this.showNextHint(); return; }
     const list = STAGE_ORDER.filter((x) => STAGE_INFO[x].kind === info.kind), i = list.indexOf(id);
     const be = isl ? (i / 5) * Math.PI * 2 : (i / 6) * Math.PI * 2 + Math.PI / 6, R = isl ? 12 : 25.5;
@@ -462,7 +467,7 @@ export class Game {
     this.audio.sfx.win();
     this.particles.fountain(new THREE.Vector3(cx, H + (isl ? 13 : 5), cz), [0xffd45a, 0xffffff, isl ? 0xffe9a0 : 0x7fd1ff], 180, 12);
     const done = STAGE_ORDER.filter((x) => this.isDone(x)).length;
-    this.ui.banner(isl ? `أضاء عمود ${info.title}!` : `أضاء مصباح ${info.title}!`, `${toAr(done)} من ${toAr(STAGE_ORDER.length)} أركان`);
+    this.ui.banner(isl ? `أضاء عمود ${info.title}!` : `أضاء مصباح ${info.title}!`, `${toAr(done)} من ${toAr(STAGE_ORDER.length)} ${PACK.progressUnit}`);
     await c;
     this.mode = 'free';
     if (STAGE_ORDER.every((x) => this.isDone(x))) { if (!this.save.finale) await this.finale(); return; }
@@ -482,7 +487,7 @@ export class Game {
 
   showNextHint() {
     const next = this.nextStageId();
-    if (next) this.ui.toast(`التالي: ${STAGE_INFO[next].full} — اتبع السهم الذهبي ونور سِراج`, 'gold', 5);
+    if (next) this.ui.toast(`التالي: ${STAGE_INFO[next].full} — اتبع السهم الذهبي ونور ${PACK.companionName}`, 'gold', 5);
   }
 
   async finale() {
@@ -496,7 +501,7 @@ export class Game {
     await this.ui.fade(false, 0.6);
     this.fireworks = true;
     this.audio.sfx.win();
-    this.ui.banner('ما شاء الله!', 'اكتملت رحلة النور');
+    this.ui.banner('ما شاء الله!', `اكتملت ${PACK.title}`);
     await this.ui.dialog(T.finale);
     await Promise.race([c, sleep(0.1)]);
     this.endCine();
@@ -533,7 +538,7 @@ export class Game {
       this.ui.setObjective(`التالي: ${info.full}`, `اذهب إلى «${info.place}» — اتبع السهم الذهبي`);
       this.navTarget = STAGE_SITES[next];
     } else {
-      this.ui.setObjective('أتممتَ رحلة النور! 🌟', 'تجوّل واجمع لآلئ المعرفة وأعد المراحل لتجمع النجوم');
+      this.ui.setObjective(`أتممتَ ${PACK.title}! 🌟`, 'تجوّل واجمع لآلئ المعرفة وأعد المراحل لتجمع النجوم');
       this.navTarget = null;
     }
   }
@@ -614,7 +619,7 @@ export class Game {
     } else if (this.cine) this.updateCine(dt);
     else this.player.updateCamera(dt, this.camera);
 
-    this.world.monument.updateLabels(this.camera.position, this.mode !== 'menu');
+    if (this.world.monument) this.world.monument.updateLabels(this.camera.position, this.mode !== 'menu');
     this.updateNav();
     if (this.mode !== 'menu' && this.frameN % 4 === 0) ui.drawMinimap();
     if (this.mode === 'free' && this.player.onGround) {

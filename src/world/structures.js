@@ -4,11 +4,9 @@ import { plazaMosaic, frieze, ribs, pendantLights } from './ornament.js';
 import { makeLabel, makeBeam } from '../engine/fx.js';
 import { lerp, smoothstep, toAr } from '../core/utils.js';
 import { L, STAGE_SITES, IMAN_IDS } from './layout.js';
+import { PACK } from '../pack/config.js';
 
-export const C = {
-  GOLD: 0xe2b04a, CREAM: 0xf3ead6, CREAM2: 0xe6d8ba, STONE: 0xd9cdb4, STONE2: 0xc4b698, TEAL: 0x24a39a,
-  WARM: 0xffcf7a, WHITE: 0xf4f1e8, WOOD: 0x8a5a33, DARK: 0x3a2f2a, RED: 0xc9553d, BLUE: 0x2f6fb5, GREEN: 0x3f9a4a,
-};
+export const C = PACK.palette.structures;
 
 /** rotate local (lx,lz) by yaw th (same convention as Object3D.rotation.y) */
 export function rot2(lx, lz, th) {
@@ -88,7 +86,7 @@ export function buildMonument(world) {
     b.box(1.8, 0.08, 8.65, 0x345e38, x, 0.14, 26.45);
     for (const d of [-0.94, 0.94]) b.box(0.14, 0.15, 8.85, C.CREAM2, x + d, 0.17, 26.45);
   }
-  const NAMES = ['الشهادتان', 'الصلاة', 'الزكاة', 'الصوم', 'الحج'];
+  const NAMES = PACK.plaza.columnNames;
   const columns = [];
   const R = 12;
   const grey = new THREE.Color(0xa4b4b9), white = new THREE.Color(0xf7f3e8);
@@ -156,14 +154,14 @@ export function buildMonument(world) {
   const topBeam = makeBeam(0xfff2c0, 160, 2.2); topBeam.position.y = FY + 26; topBeam.visible = false; g.add(topBeam);
 
   // steles
-  for (const [sx, txt] of [[-9, 'أركان الإسلام خمسة\n«بُنِيَ الإسلامُ على خمس»'], [9, 'أركان الإيمان ستة\nنتعلّمها في حديقة الإيمان']]) {
+  for (const [sx, txt] of [[-9, PACK.plaza.steles[0]], [9, PACK.plaza.steles[1]]]) {
     b.box(5.2, 2.9, 0.6, C.CREAM2, sx, 1.45, 26.5); b.box(5.6, 0.35, 0.9, C.GOLD, sx, 3.05, 26.5); b.box(5.6, 0.4, 0.9, C.STONE2, sx, 0.2, 26.5);
     addLabel(g, txt, sx, 1.75, 26.9, { scale: 0.62, size: 40, plain: true, color: '#5a3d0c', shadow: 'rgba(255,255,255,.5)' });
     world.colliders.push({ x: L.plaza.x + sx, z: L.plaza.z + 26.5, hw: 2.8, hd: 0.5, rot: 0 });
   }
 
   // six lanterns of faith
-  const INAMES = ['الإيمان بالله', 'الملائكة', 'الكتب', 'الرسل', 'اليوم الآخر', 'القدر'];
+  const INAMES = PACK.plaza.lanternNames;
   const lanterns = [];
   for (let i = 0; i < 6; i++) {
     const be = (i / 6) * Math.PI * 2 + Math.PI / 6;
@@ -552,7 +550,7 @@ export function buildOasis(world) {
 }
 
 // ═════════════════════════ Garden of Faith ═════════════════════════
-export const IMAN_COLORS = [0xffd45a, 0x8fd3ff, 0x7fe0a0, 0xffa25c, 0xc9a0ff, 0xff8fb8];
+export const IMAN_COLORS = PACK.palette.stageColors;
 export function buildGarden(world) {
   const { x, z, h } = L.garden;
   const g = new THREE.Group(); g.position.set(x, h, z);

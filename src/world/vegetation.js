@@ -3,6 +3,7 @@ import { Builder, addWind } from '../core/builder.js';
 import { mulberry32, fbm } from '../core/utils.js';
 import { heightAt, slopeAt, pathDist, desertAt, shadeRoots } from './terrain.js';
 import { ZONES, L } from './layout.js';
+import { PACK } from '../pack/config.js';
 
 function zoneAt(x, z, margin = 0) {
   for (const zn of ZONES) if (Math.hypot(x - zn.x, z - zn.z) < zn.r + margin) return zn;
@@ -63,7 +64,7 @@ function bushGeometry() {
 
 function grassGeometry() {
   const pos = [], col = [], nor = [];
-  const dark = new THREE.Color(0x4f9f42), light = new THREE.Color(0xb4e56e);
+  const dark = new THREE.Color(PACK.vegetation.grassDark), light = new THREE.Color(PACK.vegetation.grassLight);
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * Math.PI + 0.3, c = Math.cos(a), s = Math.sin(a);
     const w = 0.055, h = 0.3 + (k % 3) * 0.1, lean = 0.12;
@@ -109,6 +110,7 @@ function instanced(geo, mat, items, shadows = true) {
 export { instanced };
 
 export function buildVegetation(world, density = 1) {
+  density *= PACK.vegetation.densityMul;
   const rnd = mulberry32(20241);
   const group = new THREE.Group();
   group.name = 'vegetation';
@@ -158,7 +160,7 @@ export function buildVegetation(world, density = 1) {
     if (fbm(x * 0.012, z * 0.012, 2, 33) < -0.08) continue;
     if (trees.some((q) => Math.hypot(q.x - x, q.z - z) < 3.6)) continue;
     const s = R(0.8, 1.7);
-    trees.push({ x, y: h - 0.1, z, ry: R(0, 6.283), s, color: _c.setHSL(R(0.18, 0.4), 0.35, R(0.72, 0.96)).getHex() });
+    trees.push({ x, y: h - 0.1, z, ry: R(0, 6.283), s, color: _c.setHSL(R(PACK.vegetation.leafHue[0], PACK.vegetation.leafHue[1]), 0.35, R(0.72, 0.96)).getHex() });
     world.colliders.push({ x, z, r: 0.45 * s });
   }
   group.add(instanced(treeGeometry(), leafy, trees));
@@ -171,7 +173,7 @@ export function buildVegetation(world, density = 1) {
     if (h < 2.6 || h > 34 || slopeAt(x, z) > 0.7 || pathDist(x, z) < 3.5 || zoneAt(x, z, 1)) continue;
     const des = desertAt(x, z) > 0.4;
     if (des && rnd() > 0.25) continue;
-    bushes.push({ x, y: h, z, ry: R(0, 6.283), s: R(0.7, 1.5), color: des ? 0xd8c890 : _c.setHSL(R(0.18, 0.4), 0.35, R(0.72, 0.96)).getHex() });
+    bushes.push({ x, y: h, z, ry: R(0, 6.283), s: R(0.7, 1.5), color: des ? 0xd8c890 : _c.setHSL(R(PACK.vegetation.leafHue[0], PACK.vegetation.leafHue[1]), 0.35, R(0.72, 0.96)).getHex() });
   }
   group.add(instanced(bushGeometry(), leafy, bushes));
 
@@ -208,7 +210,7 @@ export function buildVegetation(world, density = 1) {
 
   // ── flowers (clusters + garden beds)
   const flowers = [];
-  const palette = [0xff6fa3, 0xffd34d, 0xffffff, 0xc58bff, 0xff8a5c, 0x7fd1ff];
+  const palette = PACK.vegetation.flowerPalette;
   const addCluster = (cx, cz, rad, n, color) => {
     for (let i = 0; i < n; i++) {
       const a = R(0, 6.283), r = Math.sqrt(rnd()) * rad;
@@ -238,7 +240,7 @@ export function buildVegetation(world, density = 1) {
         const x = side * (2.9 + j * 0.28 + R(-0.09, 0.09)), z = 22.38 + i * 0.245 + R(-0.08, 0.08);
         grass.push({ x, y: L.plaza.h + 0.14, z, ry: R(0, 6.28), s: R(0.58, 1.03), color: 0xaae9bb });
         if (rnd() < density + 0.1) {
-          const color = [0xff6693, 0xffbc45, 0xfffbdb, 0xd984ff][Math.floor(i / 5) % 4];
+          const color = PACK.vegetation.plazaFlowers[Math.floor(i / 5) % PACK.vegetation.plazaFlowers.length];
           flowers.push({ x, y: L.plaza.h + 0.16, z, ry: R(0, 6.28), s: R(0.92, 1.56), color });
         }
       }

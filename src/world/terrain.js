@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { fbm, smoothstep, lerp, clamp, distToSeg } from '../core/utils.js';
 import { ZONES, MOUNTAINS, PATHS, L } from './layout.js';
 import { grainTexture } from '../core/builder.js';
+import { PACK } from '../pack/config.js';
 
 export const T = { size: 780, cx: -45, cz: 0, seg: 312 };
 const N = T.seg + 1;
@@ -78,16 +79,7 @@ export function desertAt(x, z) {
   return 1 - smoothstep(108, 150, Math.hypot(x - L.hajj.x, z - L.hajj.z));
 }
 
-const COL = {
-  sandWet: new THREE.Color(0xb9a57a),
-  sand: new THREE.Color(0xecd9a6),
-  grassA: new THREE.Color(0x9ed268),
-  grassB: new THREE.Color(0x31926a),
-  dune: new THREE.Color(0xe7c88e),
-  rock: new THREE.Color(0x99796a),
-  rockHigh: new THREE.Color(0xd9bba4),
-  path: new THREE.Color(0xd9bf8c),
-};
+const COL = Object.fromEntries(Object.entries(PACK.palette.terrain).map(([k, v]) => [k, new THREE.Color(v)]));
 const _g = new THREE.Color();
 
 export function terrainColor(x, z, h, slope, out) {

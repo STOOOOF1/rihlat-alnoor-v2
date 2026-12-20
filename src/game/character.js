@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder, MAT, glowMat, glowTexture } from '../core/builder.js';
 import { clamp, damp } from '../core/utils.js';
+import { PACK } from '../pack/config.js';
 
 const std = (color, rough = 0.85) => new THREE.MeshStandardMaterial({ color, roughness: rough });
 const part = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m; };
@@ -14,11 +15,11 @@ export function createCharacter(o = {}) {
   const female = kind === 'girl' || kind === 'woman';
   const scale = o.scale || (kind === 'man' || kind === 'woman' ? 1.28 : 1);
   const skin = std(o.skin ?? 0xe3b083, 0.7);
-  const cloth = std(o.cloth ?? (female ? 0xb884d6 : 0xf2eee2), 0.9);
-  const head2 = std(o.cloth2 ?? (female ? 0xfdf3ff : 0xffffff), 0.9);
+  const cloth = std(o.cloth ?? (female ? PACK.character.girlCloth : PACK.character.boyCloth), 0.9);
+  const head2 = std(o.cloth2 ?? (female ? PACK.character.girlHead : PACK.character.boyHead), 0.9);
   const dark = std(0x3a2a20, 0.8);
   const white = std(0xfbfbf8, 0.95);
-  const shoeM = std(o.shoe ?? 0x6b4a2f, 0.8);
+  const shoeM = std(o.shoe ?? PACK.character.shoe, 0.8);
 
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -45,7 +46,7 @@ export function createCharacter(o = {}) {
     hair.position.set(0, 0.008, -0.014);
     kufi = new THREE.Group();
     const k1 = part(new THREE.CylinderGeometry(0.16, 0.192, 0.11, 16), head2); k1.position.y = 0.15;
-    const k2 = part(new THREE.CylinderGeometry(0.195, 0.195, 0.028, 16), std(o.trim ?? 0xd9a93a, 0.5)); k2.position.y = 0.105;
+    const k2 = part(new THREE.CylinderGeometry(0.195, 0.195, 0.028, 16), std(o.trim ?? PACK.character.trim, 0.5)); k2.position.y = 0.105;
     kufi.add(k1, k2);
     headG.add(hair, kufi);
     if (kind === 'man') { // short beard hint + shemagh-like cloth
@@ -175,10 +176,10 @@ function createDove() {
   const shade = std(0xe6edf6, 0.7);
   const tip = std(0xb7c8de, 0.72);
   const neckMat = new THREE.MeshStandardMaterial({
-    color: 0x35a79b, roughness: 0.32, metalness: 0.35,
+    color: PACK.character.doveNeck, roughness: 0.32, metalness: 0.35,
     emissive: 0x0d3f3a, emissiveIntensity: 0.55,
   });
-  const gold = std(0xd9a93a, 0.38);
+  const gold = std(PACK.character.doveRing, 0.38);
   const beakMat = std(0xe79aa4, 0.55);
   const eyeMat = std(0x241a16, 0.35);
   const footMat = std(0xd97757, 0.7);

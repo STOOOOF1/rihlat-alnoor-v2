@@ -4,6 +4,7 @@ import { buildVegetation } from './vegetation.js';
 import { buildMonument, buildPeak, buildMosque, buildMarket, buildOasis, buildGarden, buildSigns } from './structures.js';
 import { buildHajj } from './hajj.js';
 import { clamp, lerp } from '../core/utils.js';
+import { PACK } from '../pack/config.js';
 
 export class World {
   constructor(scene, sky, particles, quality, progress = () => {}) {
@@ -16,10 +17,15 @@ export class World {
     buildHeights(); progress(0.2);
     this.terrain = buildTerrainMesh(); scene.add(this.terrain); progress(0.4);
     this.water = buildWater(sky.U); scene.add(this.water);
-    this.monument = buildMonument(this);
-    this.peak = buildPeak(this);
-    buildMosque(this); buildMarket(this); buildOasis(this); buildGarden(this); progress(0.55);
-    buildHajj(this); buildSigns(this); progress(0.65);
+    const builders = {
+      monument: () => { this.monument = buildMonument(this); },
+      peak: () => { this.peak = buildPeak(this); },
+      mosque: () => buildMosque(this), market: () => buildMarket(this),
+      oasis: () => buildOasis(this), garden: () => buildGarden(this),
+      hajj: () => buildHajj(this), signs: () => buildSigns(this),
+    };
+    for (const name of PACK.features.landmarks) if (builders[name]) builders[name]();
+    progress(0.65);
     this.vegetation = buildVegetation(this, quality.veg); scene.add(this.vegetation); progress(0.85);
     for (const c of this.colliders) c.br = c.hw !== undefined ? Math.hypot(c.hw, c.hd) : c.r;
     this.mapCanvas = buildMapCanvas(320); progress(0.95);
@@ -71,7 +77,7 @@ export class World {
     const n = this.sky.night;
     for (const m of this.nightMats) m.mat.color.setScalar(lerp(m.day, m.night, n));
     for (const u of this.updaters) u(dt, t);
-    this.monument.update(dt, t);
-    this.peak.update(dt, t);
+    if (this.monument) this.monument.update(dt, t);
+    if (this.peak) this.peak.update(dt, t);
   }
 }
